@@ -110,3 +110,48 @@ mvn test -Dgroups=phase-two
 ```
 
 The ordinary suite includes these tests. If a failure requires a downstream-service change, stop for review without changing that service or weakening the assertion.
+
+## Phase-three coverage
+
+The default suite includes tests tagged `phase-three`. Run only this group with
+`mvn test -Dgroups=phase-three` and integration flags exported.
+
+- VPN API lifecycle tests run with or without Auth; access-control tests require Auth.
+- React VPN tests require React and VPN; administration tests additionally require Auth.
+- QR codes are decoded and compared to the exact configuration. Private keys and configurations are not included in assertion messages or saved to test-results.
+- Each test revokes only its own devices before deleting its test users. Existing devices and users are preserved.
+- Logger tests require Logger and Auth, plus an accessible OpenSearch endpoint. The cross-service trace test additionally requires Gateway and Telemetry.
+- A fresh trace ID is used for each test. Searches poll for up to 30 seconds for asynchronous ingestion; existing logs are not deleted.
+- These tests validate VPN API/configuration behavior, not real WireGuard tunnel traffic.
+
+Configure OPENSEARCH_USERNAME and OPENSEARCH_PASSWORD with credentials accepted by the deployed OpenSearch instance. Local self-signed OpenSearch HTTPS is accepted only by the test search client.
+
+OpenSearch remains internal. For KIND, establish a temporary local tunnel before the suite:
+
+```sh
+kubectl --context kind-msinit -n msinit port-forward service/opensearch 19200:9200
+```
+
+With Docker Desktop, the TestService container reaches a host-side `kubectl port-forward`
+through `host.docker.internal`, rather than its VM loopback. Override only the test endpoint:
+
+```sh
+OPENSEARCH_BASE_URL=https://host.docker.internal:19200 docker compose run --rm test-service
+```
+
+For Docker, use a temporary forwarding container on Logger's network (check the actual network name with `docker network ls`):
+
+```sh
+docker create --name opensearch-test-forwarder --network shared-network \
+  -p 127.0.0.1:19200:19200 alpine/socat \
+  TCP-LISTEN:19200,fork,reuseaddr TCP:opensearch:9200
+docker network connect loggerservice_logger-network opensearch-test-forwarder
+docker start -a opensearch-test-forwarder
+```
+
+Set LOGGERSERVICE_INTEGRATION=false when Logger is absent; its tests are skipped.
+When enabled, missing connectivity or incorrect credentials fail the tests.
+New settings must also be added to the local or CI-supplied TestService .env.
+Generated-stack OpenSearch test credentials are not automatically synchronized by this TestService-only change; configure them from Logger's environment.
+
+After testing, remove the temporary Docker forwarder with `docker rm -f opensearch-test-forwarder`.
