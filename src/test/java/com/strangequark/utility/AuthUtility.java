@@ -12,24 +12,9 @@ import java.util.Map;
 
 public class AuthUtility {
     private final APIRequestContext apiRequestContext;
-    private final String SERVICE_SECRET_TEST;
-    private final String SERVICE_SECRET_AUTH;
-    private final String SERVICE_SECRET_EMAIL;
-    private final String INITIAL_SUPER_USERNAME;
-    private final String INITIAL_SUPER_PASSWORD;
 
     public AuthUtility(APIRequestContext apiRequestContext) {
         this.apiRequestContext = apiRequestContext;
-
-        // Attempt to get the TestService service secret for auth integrations
-        SERVICE_SECRET_TEST = EnvUtility.getEnvVar("SERVICE_SECRET_TEST");
-
-        SERVICE_SECRET_AUTH = EnvUtility.getEnvVar("SERVICE_SECRET_AUTH");
-
-        SERVICE_SECRET_EMAIL = EnvUtility.getEnvVar("SERVICE_SECRET_EMAIL");
-
-        INITIAL_SUPER_USERNAME = EnvUtility.getEnvVar("INITIAL_SUPER_USERNAME");
-        INITIAL_SUPER_PASSWORD = EnvUtility.getEnvVar("INITIAL_SUPER_PASSWORD");
     }
 
     public String authenticateServiceAccount() {
@@ -37,41 +22,48 @@ public class AuthUtility {
     }
 
     public String authenticateServiceAccount(String clientId) {
-        try {
-            Map<String, String> requestBody = new HashMap<>();
-            requestBody.put("clientId", clientId);
-            requestBody.put("clientPassword", getServiceSecret(clientId));
+        if(!EnvUtility.isIntegrationEnabled("AUTH"))
+            throw new IllegalStateException("Auth integration is disabled; authentication should not be requested");
 
-            APIResponse response = apiRequestContext.post(AuthFunctions.AUTH_BASE_URL + "/service-account/authenticate",
-                    RequestOptions.create().setData(requestBody));
+        Map<String, String> requestBody = new HashMap<>();
+        requestBody.put("clientId", clientId);
+        requestBody.put("clientPassword", getServiceSecret(clientId));
 
-            String res = response.text().replace("\"", "");
-            res = res.replace("}", "");
+        APIResponse response = apiRequestContext.post(AuthFunctions.AUTH_BASE_URL + "/service-account/authenticate",
+                RequestOptions.create().setData(requestBody));
 
-            if(!res.contains("jwtToken"))
-                throw new RuntimeException("jwtToken not found in authentication response");
+        return new AuthFunctions(apiRequestContext).extractJwt(response);
+    }
 
-            return res.substring(res.indexOf("jwtToken:") + 9).trim();
-        } catch (Exception ex) {
-            return ex.getMessage();
-        }
+    public RequestOptions authorize(RequestOptions options) {
+        if(EnvUtility.isIntegrationEnabled("AUTH"))
+            options.setHeader("Authorization", "Bearer " + authenticateServiceAccount());
+
+        return options;
+    }
+
+    public RequestOptions authorize(RequestOptions options, String accessToken) {
+        if(accessToken != null)
+            options.setHeader("Authorization", "Bearer " + accessToken);
+
+        return options;
     }
 
     public String getInitialSuperUsername() {
-        return INITIAL_SUPER_USERNAME;
+        return EnvUtility.getEnvVar("INITIAL_SUPER_USERNAME");
     }
 
     public String getInitialSuperPassword() {
-        return INITIAL_SUPER_PASSWORD;
+        return EnvUtility.getEnvVar("INITIAL_SUPER_PASSWORD");
     }
 
     public String getServiceSecret(String clientId) {
         if(clientId.equals("auth"))
-            return SERVICE_SECRET_AUTH;
+            return EnvUtility.getEnvVar("SERVICE_SECRET_AUTH");
 
         if(clientId.equals("email"))
-            return SERVICE_SECRET_EMAIL;
+            return EnvUtility.getEnvVar("SERVICE_SECRET_EMAIL");
 
-        return SERVICE_SECRET_TEST;
+        return EnvUtility.getEnvVar("SERVICE_SECRET_TEST");
     }
 }

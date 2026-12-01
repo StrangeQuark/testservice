@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @ExtendWith(ExtentTestWatcher.class)
 @EnabledIfEnvironmentVariable(named = "AUTHSERVICE_INTEGRATION", matches = "true")
-@EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
 public class AuthTests {
     private static Playwright playwright;
     private static APIRequestContext apiRequestContext;
@@ -53,19 +52,8 @@ public class AuthTests {
     }
 
     @AfterEach
-    public void afterEach(TestInfo testInfo) {
-        if(testInfo.getTestMethod().get().getName().equals("healthcheckTest") ||
-                testInfo.getTestMethod().get().getName().equals("deleteUserTest")  ||
-                testInfo.getTestMethod().get().getName().equals("serviceAccountAuthenticationTest") ||
-                testInfo.getTestMethod().get().getName().equals("authorizationManagementTest") ||
-                testInfo.getTestMethod().get().getName().equals("invitationRequiresAuthorizationTest")) {
-            return;
-        }
-
-        APIResponse response = authFunctions.deleteUser(testUsername, testEmail, testPassword);
-        if(!response.ok()) {
-            System.err.println("Cleanup failed for " + testUsername + ": " + response.status() + " - " + response.text());
-        }
+    public void afterEach() {
+        authFunctions.cleanupCreatedResources();
     }
 
     @Test
@@ -134,11 +122,10 @@ public class AuthTests {
         response = authFunctions.deleteInvitation(invitationId, accessToken);
         assertTrue(response.ok(), "Invitation deletion failed: " + response.status() + " - " + response.text());
 
-        response = authFunctions.deleteAllInvitations(accessToken);
-        assertTrue(response.ok(), "Invitation deletion failed: " + response.status() + " - " + response.text());
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void enableUserTest() {
         APIResponse response = authFunctions.register(testUsername, testEmail, testPassword);
         assertTrue(response.ok(), "Registration failed: " + response.status() + " - " + response.text());
@@ -148,6 +135,7 @@ public class AuthTests {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void enableUserRejectsNonEmailServiceAccountTest() {
         APIResponse response = authFunctions.register(testUsername, testEmail, testPassword);
         assertTrue(response.ok(), "Registration failed: " + response.status() + " - " + response.text());
@@ -158,6 +146,7 @@ public class AuthTests {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void enableUserRejectsUserTest() {
         String accessToken = authFunctions.registerEnableAuthenticateAccess(testUsername, testEmail, testPassword);
 
@@ -167,6 +156,7 @@ public class AuthTests {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void enableUserAllowsSuperUserTest() {
         String superAccessToken = authFunctions.authenticateInitialSuperUser();
 
@@ -178,6 +168,7 @@ public class AuthTests {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void enableUserAllowsAdminUserTest() {
         String superAccessToken = authFunctions.authenticateInitialSuperUser();
 
@@ -355,15 +346,35 @@ public class AuthTests {
         String accessToken = authFunctions.authenticateInitialSuperUser();
         String authorization = "EMAIL_API_ACCESS";
 
-        APIResponse response = authFunctions.addRoleAuthorization("ADMIN", authorization, accessToken);
-        assertTrue(response.ok(), "Role authorization creation failed: " + response.status() + " - " + response.text());
+        APIResponse previous = authFunctions.getRoleAuthorizations("ADMIN", accessToken);
+        assertTrue(previous.ok(), "Unable to read existing role authorizations");
+        boolean alreadyAssigned = previous.text().contains(authorization);
 
-        response = authFunctions.getRoleAuthorizations("ADMIN", accessToken);
-        assertTrue(response.ok(), "Get role authorizations failed: " + response.status() + " - " + response.text());
-        assertTrue(response.text().contains(authorization));
+        if(alreadyAssigned)
+            assertTrue(authFunctions.removeRoleAuthorization("ADMIN", authorization, accessToken).ok());
 
-        response = authFunctions.removeRoleAuthorization("ADMIN", authorization, accessToken);
-        assertTrue(response.ok(), "Role authorization deletion failed: " + response.status() + " - " + response.text());
+        try {
+            APIResponse response = authFunctions.addRoleAuthorization("ADMIN", authorization, accessToken);
+            assertTrue(response.ok(), "Role authorization creation failed: " + response.status());
+
+            response = authFunctions.getRoleAuthorizations("ADMIN", accessToken);
+            assertTrue(response.ok(), "Get role authorizations failed: " + response.status());
+            assertTrue(response.text().contains(authorization));
+
+            response = authFunctions.removeRoleAuthorization("ADMIN", authorization, accessToken);
+            assertTrue(response.ok(), "Role authorization deletion failed: " + response.status());
+        } finally {
+            APIResponse current = authFunctions.getRoleAuthorizations("ADMIN", accessToken);
+            assertTrue(current.ok(), "Unable to inspect role authorizations during cleanup");
+            boolean assigned = current.text().contains(authorization);
+
+            if(assigned != alreadyAssigned) {
+                APIResponse restored = alreadyAssigned
+                        ? authFunctions.addRoleAuthorization("ADMIN", authorization, accessToken)
+                        : authFunctions.removeRoleAuthorization("ADMIN", authorization, accessToken);
+                assertTrue(restored.ok(), "Unable to restore original role authorizations");
+            }
+        }
     }
 
     @Test
@@ -483,6 +494,7 @@ public class AuthTests {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void sendPasswordResetEmailTest() {
         String accessToken = authFunctions.registerEnableAuthenticateAccess(testUsername, testEmail, testPassword);
 
@@ -499,4 +511,26 @@ public class AuthTests {
         APIResponse response = authFunctions.serviceAccountAuthenticate("test");
         assertTrue(response.ok(), "Service account authentication failed: " + response.status() + " - " + response.text());
     }
+    @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "false")
+    public void registrationAutomaticallyEnablesUserWithoutEmailTest() {
+        APIResponse response = authFunctions.register(testUsername, testEmail, testPassword);
+        assertEquals(200, response.status(), "Registration without EmailService should succeed");
+        response = authFunctions.authenticate(testUsername, testPassword);
+        assertEquals(200, response.status(), "Registration without EmailService must enable the account");
+        assertNotNull(authFunctions.extractJwt(authFunctions.serveAccessToken()));
+    }
+
+    @Test
+    @Tag("destructive")
+    public void deleteAllInvitationsTest() {
+        String accessToken = authFunctions.authenticateInitialSuperUser();
+        authFunctions.createInvitationToken(testEmail, accessToken);
+        APIResponse response = authFunctions.deleteAllInvitations(accessToken);
+        assertTrue(response.ok(), "Bulk invitation deletion failed");
+        response = authFunctions.getAllInvitations(accessToken);
+        assertTrue(response.ok(), "Invitation listing failed");
+        assertTrue(JsonParser.parseString(response.text()).getAsJsonArray().isEmpty());
+    }
+
 }

@@ -6,6 +6,7 @@ import com.microsoft.playwright.APIRequestContext;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.options.RequestOptions;
 import com.strangequark.utility.EnvUtility;
+import com.strangequark.utility.AuthUtility;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,8 +33,7 @@ public class TelemetryFunctions {
     }
 
     public APIResponse getEvents(String eventType, String accessToken) {
-        return apiRequestContext.get(TELEMETRY_BASE_URL + "/get-events?eventType=" + eventType, RequestOptions.create()
-                .setHeader("Authorization", "Bearer " + accessToken)
+        return apiRequestContext.get(TELEMETRY_BASE_URL + "/get-events?eventType=" + eventType, new AuthUtility(apiRequestContext).authorize(RequestOptions.create(), accessToken)
         );
     }
 
@@ -44,9 +44,8 @@ public class TelemetryFunctions {
         requestBody.put("id", id);
         requestBody.put("timestamp", timestamp);
 
-        return apiRequestContext.post(TELEMETRY_BASE_URL + "/create-event", RequestOptions.create()
-                .setData(requestBody)
-                .setHeader("Authorization", "Bearer " + accessToken)
+        return apiRequestContext.post(TELEMETRY_BASE_URL + "/create-event", new AuthUtility(apiRequestContext).authorize(RequestOptions.create()
+                .setData(requestBody), accessToken)
         );
     }
 }

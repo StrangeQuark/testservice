@@ -6,6 +6,7 @@ import com.microsoft.playwright.*;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import com.strangequark.authservice.AuthFunctions;
 import com.strangequark.utility.AuthUtility;
+import com.strangequark.utility.EnvUtility;
 import com.strangequark.utility.ExtentTestWatcher;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -56,7 +57,7 @@ public class ReactTestsBase {
     public void beforeAll() throws URISyntaxException {
         playwright = Playwright.create();
         apiRequestContext = playwright.request().newContext();
-        authFunctions = new AuthFunctions(apiRequestContext);
+        authFunctions = EnvUtility.isIntegrationEnabled("AUTH") ? new AuthFunctions(apiRequestContext) : null;
         reactFunctions = new ReactFunctions(authFunctions);
         authUtility = new AuthUtility(apiRequestContext);
         textFileName = "testUploadFile.txt";
@@ -80,11 +81,9 @@ public class ReactTestsBase {
         context = browser.newContext();
         page = context.newPage();
 
-        if(testInfo.getTestMethod().get().getName().startsWith("user")) {
-            username = "test_" + UUID.randomUUID();
-            email = username + "@testEmail.com";
-            password = "testPassword123!";
-        }
+        username = "test_" + UUID.randomUUID();
+        email = username + "@testEmail.com";
+        password = "testPassword123!";
         collectionName = "collection_" + UUID.randomUUID();
         serviceName = "service_" + UUID.randomUUID();
         environmentName = "environment_" + UUID.randomUUID();
@@ -97,10 +96,8 @@ public class ReactTestsBase {
     public void afterEach(TestInfo testInfo) {
         try {
 
-            if(testInfo.getTestMethod().get().getName().startsWith("user")) {
-                authFunctions.deleteUser(username, email, password);
-                assertFalse(authFunctions.getUserId(username, authUtility.authenticateServiceAccount()).ok(), "User cleanup failed in React service register test");
-            }
+            if(authFunctions != null)
+                authFunctions.cleanupCreatedResources(username, password);
         } finally {
             if(page != null)
                 page.close();

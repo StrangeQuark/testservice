@@ -15,10 +15,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ReactFunctions {
     public static final String REACT_BASE_URL = EnvUtility.getEnvVar("REACT_BASE_URL");
-    public static final String MAILDEV_BASE_URL = EnvUtility.getEnvVar("MAILDEV_BASE_URL");
+    public static final String MAILDEV_BASE_URL = EnvUtility.isIntegrationEnabled("EMAIL") ? EnvUtility.getEnvVar("MAILDEV_BASE_URL") : "";
     private final AuthFunctions authFunctions;
 
     public ReactFunctions(AuthFunctions authFunctions) {
@@ -59,7 +60,10 @@ public class ReactFunctions {
         page.locator("id=password").fill(password);
         page.locator("id=confirm-password").fill(password);
 
-        page.click("id=submit-button");
+        var response = page.waitForResponse(r -> r.url().endsWith("/api/auth/register") && r.request().method().equals("POST"),
+                () -> page.click("id=submit-button"));
+        assertTrue(response.ok(), "Registration failed: " + response.status());
+        authFunctions.trackCreatedUser(username, password);
 
         // We must wait for the success div to ensure request sent
         page.locator("id=request-success-text-field")
@@ -125,7 +129,7 @@ public class ReactFunctions {
     }
 
     public void registerEnableAndLogin(Page page, String username, String email, String password) {
-        registerAndEnable(page, username, email, password);
+        authFunctions.registerEnableAuthenticateAccess(username, email, password);
 
         navigateToLogin(page);
 
@@ -142,7 +146,9 @@ public class ReactFunctions {
         page.locator("id=input-newUsername-0").fill(username);
         page.locator("id=input-password-1").fill(password);
 
-        page.getByText("Save").click();
+        var response = page.waitForResponse(r -> r.url().endsWith("/api/auth/user/update-username") && r.request().method().equals("POST"),
+                () -> page.getByText("Save").click());
+        assertTrue(response.ok(), "update-username failed: " + response.status());
     }
 
     public void clickEditAndSubmitUpdateEmail(Page page, String email, String password) {
@@ -151,7 +157,9 @@ public class ReactFunctions {
         page.locator("id=input-newEmail-0").fill(email);
         page.locator("id=input-password-1").fill(password);
 
-        page.getByText("Save").click();
+        var response = page.waitForResponse(r -> r.url().endsWith("/api/auth/user/update-email") && r.request().method().equals("POST"),
+                () -> page.getByText("Save").click());
+        assertTrue(response.ok(), "update-email failed: " + response.status());
     }
 
     public void clickEditAndSubmitUpdatePassword(Page page, String password, String newPassword) {
@@ -160,7 +168,9 @@ public class ReactFunctions {
         page.locator("id=input-password-0").fill(password);
         page.locator("id=input-newPassword-1").fill(newPassword);
 
-        page.getByText("Save").click();
+        var response = page.waitForResponse(r -> r.url().endsWith("/api/auth/user/update-password") && r.request().method().equals("POST"),
+                () -> page.getByText("Save").click());
+        assertTrue(response.ok(), "update-password failed: " + response.status());
     }
 
     public void clickEditAndSubmitDeleteAccount(Page page, String username, String password) {
@@ -169,7 +179,9 @@ public class ReactFunctions {
         page.locator("id=input-username-0").fill(username);
         page.locator("id=input-password-1").fill(password);
 
-        page.getByText("Save").click();
+        var response = page.waitForResponse(r -> r.url().endsWith("/api/auth/user/delete-user") && r.request().method().equals("POST"),
+                () -> page.getByText("Save").click());
+        assertTrue(response.ok(), "delete-user failed: " + response.status());
     }
 
     public void clickManageUsersButton(Page page) {

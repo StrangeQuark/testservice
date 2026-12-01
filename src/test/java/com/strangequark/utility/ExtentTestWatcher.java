@@ -51,7 +51,7 @@ public class ExtentTestWatcher implements TestWatcher, BeforeEachCallback, After
         ExtentTest test = currentTest.get();
 
         if(test == null) {
-            test = extent.createTest(context.getDisplayName());
+            test = extent.createTest(context.getRequiredTestClass().getSimpleName() + "." + context.getDisplayName());
             currentTest.set(test);
         }
 

@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 @ExtendWith(ExtentTestWatcher.class)
 @EnabledIfEnvironmentVariable(named = "VAULTSERVICE_INTEGRATION", matches = "true")
 @EnabledIfEnvironmentVariable(named = "AUTHSERVICE_INTEGRATION", matches = "true")
-@EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
 public class VaultTests {
     private static Playwright playwright;
     private static APIRequestContext apiRequestContext;
@@ -82,16 +81,10 @@ public class VaultTests {
     }
 
     @AfterEach
-    public void afterEach(TestInfo testInfo) {
-        if(testInfo.getTestMethod().get().getName().equals("healthcheckTest") ||
-                testInfo.getTestMethod().get().getName().equals("deleteServiceTest")) {
-            return;
-        }
-
-        APIResponse response = vaultFunctions.deleteService(testServiceName);
-        if(!response.ok()) {
-            System.err.println("Cleanup failed for " + testServiceName + ": " + response.status() + " - " + response.text());
-        }
+    public void afterEach() {
+        org.junit.jupiter.api.Assertions.assertAll("Vault test cleanup",
+                () -> vaultFunctions.cleanupCreatedResources(),
+                () -> authFunctions.cleanupCreatedResources());
     }
 
     @Test
@@ -119,6 +112,7 @@ public class VaultTests {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void emailServiceAccountCannotGetAllServicesTest() {
         String accessToken = authFunctions.extractJwt(authFunctions.serviceAccountAuthenticate("email"));
 

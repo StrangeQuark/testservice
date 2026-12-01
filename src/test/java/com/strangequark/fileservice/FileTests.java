@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(ExtentTestWatcher.class)
 @EnabledIfEnvironmentVariable(named = "FILESERVICE_INTEGRATION", matches = "true")
 @EnabledIfEnvironmentVariable(named = "AUTHSERVICE_INTEGRATION", matches = "true")
-@EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
 public class FileTests {
     private static Playwright playwright;
     private static APIRequestContext apiRequestContext;
@@ -65,16 +64,10 @@ public class FileTests {
     }
 
     @AfterEach
-    public void afterEach(TestInfo testInfo) {
-        if(testInfo.getTestMethod().get().getName().equals("healthcheckTest") ||
-                testInfo.getTestMethod().get().getName().equals("deleteCollectionTest")) {
-            return;
-        }
-
-        APIResponse response = fileFunctions.deleteCollection(testCollectionName);
-        if(!response.ok()) {
-            System.err.println("Cleanup failed for " + testCollectionName + ": " + response.status() + " - " + response.text());
-        }
+    public void afterEach() {
+        org.junit.jupiter.api.Assertions.assertAll("File test cleanup",
+                () -> fileFunctions.cleanupCreatedResources(),
+                () -> authFunctions.cleanupCreatedResources());
     }
 
     @Test
@@ -116,6 +109,7 @@ public class FileTests {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void emailServiceAccountCannotGetAllCollectionsTest() {
         String accessToken = authFunctions.extractJwt(authFunctions.serviceAccountAuthenticate("email"));
 

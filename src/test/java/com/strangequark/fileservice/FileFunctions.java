@@ -15,21 +15,25 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.LinkedHashSet;
 
 public class FileFunctions {
     APIRequestContext apiRequestContext;
     AuthFunctions authFunctions;
     AuthUtility authUtility;
+    private final Set<String> createdResources = new LinkedHashSet<>();
 
     public String testUsername;
     public String testEmail;
     public String testPassword;
 
     public static final String FILE_BASE_URL = EnvUtility.getEnvVar("FILE_BASE_URL");
-    public static final String GATEWAY_BASE_URL = EnvUtility.getEnvVar("GATEWAY_BASE_URL");
+    public static final String GATEWAY_BASE_URL = EnvUtility.isIntegrationEnabled("GATEWAY") ? EnvUtility.getEnvVar("GATEWAY_BASE_URL") : "";
 
     public FileFunctions(APIRequestContext apiRequestContext) {
         this.apiRequestContext = apiRequestContext;
+        this.authUtility = new AuthUtility(apiRequestContext);
     }
 
     public FileFunctions(APIRequestContext apiRequestContext, AuthFunctions authFunctions) {
@@ -46,9 +50,13 @@ public class FileFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("collectionName", testCollectionName);
 
-        return apiRequestContext.post(FILE_BASE_URL + "/new-collection", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        APIResponse response = apiRequestContext.post(FILE_BASE_URL + "/new-collection", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
+
+        if(response.ok())
+            createdResources.add(testCollectionName);
+
+        return response;
     }
 
     public APIResponse getAllCollections() {
@@ -69,9 +77,13 @@ public class FileFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("collectionName", testCollectionName);
 
-        return apiRequestContext.delete(FILE_BASE_URL + "/delete-collection", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        APIResponse response = apiRequestContext.delete(FILE_BASE_URL + "/delete-collection", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
+
+        if(response.ok())
+            createdResources.remove(testCollectionName);
+
+        return response;
     }
 
     public APIResponse upload(String testCollectionName, String uploadFileName) {
@@ -79,8 +91,7 @@ public class FileFunctions {
             Path filePath = Paths.get(getClass().getClassLoader().getResource("fileserviceTestFiles/" + uploadFileName).toURI());
             FormData formData = FormData.create().set("file", filePath).set("collectionName", testCollectionName);
 
-            return apiRequestContext.post(FILE_BASE_URL + "/upload", RequestOptions.create().setMultipart(formData)
-                    .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+            return apiRequestContext.post(FILE_BASE_URL + "/upload", authUtility.authorize(RequestOptions.create().setMultipart(formData))
             );
         } catch (URISyntaxException ex) {
             throw new RuntimeException("Failed to load test file from resources", ex);
@@ -92,8 +103,7 @@ public class FileFunctions {
         requestBody.put("collectionName", testCollectionName);
         requestBody.put("fileName", "testUploadFile.txt");
 
-        return apiRequestContext.delete(FILE_BASE_URL + "/delete", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.delete(FILE_BASE_URL + "/delete", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -101,8 +111,7 @@ public class FileFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("collectionName", testCollectionName);
 
-        return apiRequestContext.post(FILE_BASE_URL + "/get-all", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(FILE_BASE_URL + "/get-all", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -111,21 +120,18 @@ public class FileFunctions {
         requestBody.put("collectionName", testCollectionName);
         requestBody.put("fileName", fileName);
 
-        return apiRequestContext.post(FILE_BASE_URL + "/download", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(FILE_BASE_URL + "/download", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
     public APIResponse streamFile(String testCollectionName, String fileName, String range) {
-        return apiRequestContext.get(FILE_BASE_URL + "/stream?collectionName=" + testCollectionName + "&fileName=" + fileName, RequestOptions.create()
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.get(FILE_BASE_URL + "/stream?collectionName=" + testCollectionName + "&fileName=" + fileName, authUtility.authorize(RequestOptions.create())
                 .setHeader("Range", range)
         );
     }
 
     public APIResponse streamFileThroughGateway(String testCollectionName, String fileName, String range) {
-        return apiRequestContext.get(GATEWAY_BASE_URL + "/api/file/stream?collectionName=" + testCollectionName + "&fileName=" + fileName, RequestOptions.create()
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.get(GATEWAY_BASE_URL + "/api/file/stream?collectionName=" + testCollectionName + "&fileName=" + fileName, authUtility.authorize(RequestOptions.create())
                 .setHeader("Origin", "http://localhost:6080")
                 .setHeader("Range", range)
         );
@@ -145,8 +151,7 @@ public class FileFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("collectionName", testCollectionName);
 
-        return apiRequestContext.post(FILE_BASE_URL + "/get-current-user-role", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(FILE_BASE_URL + "/get-current-user-role", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -154,14 +159,12 @@ public class FileFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("collectionName", testCollectionName);
 
-        return apiRequestContext.post(FILE_BASE_URL + "/get-users-by-collection", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(FILE_BASE_URL + "/get-users-by-collection", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
     public APIResponse getAllRoles() {
-        return apiRequestContext.get(FILE_BASE_URL + "/get-all-roles", RequestOptions.create()
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.get(FILE_BASE_URL + "/get-all-roles", authUtility.authorize(RequestOptions.create())
         );
     }
 
@@ -171,8 +174,7 @@ public class FileFunctions {
         requestBody.put("username", testUsername);
         requestBody.put("role", "READ_WRITE");
 
-        return apiRequestContext.post(FILE_BASE_URL + "/add-user-to-collection", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(FILE_BASE_URL + "/add-user-to-collection", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -182,8 +184,7 @@ public class FileFunctions {
         requestBody.put("username", testUsername);
         requestBody.put("role", newRole);
 
-        return apiRequestContext.post(FILE_BASE_URL + "/update-user-role", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(FILE_BASE_URL + "/update-user-role", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -192,8 +193,7 @@ public class FileFunctions {
         requestBody.put("collectionName", testCollectionName);
         requestBody.put("username", testUsername);
 
-        return apiRequestContext.post(FILE_BASE_URL + "/delete-user-from-collection", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(FILE_BASE_URL + "/delete-user-from-collection", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -201,8 +201,17 @@ public class FileFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("username", testUsername);
 
-        return apiRequestContext.post(FILE_BASE_URL + "/delete-user-from-all-collections", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(FILE_BASE_URL + "/delete-user-from-all-collections", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
+    public void cleanupCreatedResources() {
+        java.util.List<org.junit.jupiter.api.function.Executable> cleanup = new java.util.ArrayList<>();
+
+        for(String name : java.util.List.copyOf(createdResources))
+            cleanup.add(() -> org.junit.jupiter.api.Assertions.assertTrue(deleteCollection(name).ok(),
+                    "Cleanup failed for test file resource: " + name));
+
+        org.junit.jupiter.api.Assertions.assertAll("Test file resource cleanup", cleanup);
+    }
+
 }

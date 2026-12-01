@@ -17,21 +17,24 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.LinkedHashSet;
 
 public class VaultFunctions {
     APIRequestContext apiRequestContext;
     AuthFunctions authFunctions;
     AuthUtility authUtility;
+    private final Set<String> createdResources = new LinkedHashSet<>();
 
     public String testUsername;
     public String testEmail;
     public String testPassword;
 
     public static final String VAULT_BASE_URL = EnvUtility.getEnvVar("VAULT_BASE_URL");
-    public static final String BOOTSTRAP_TOKEN = EnvUtility.getEnvVar("BOOTSTRAP_TOKEN");
 
     public VaultFunctions(APIRequestContext apiRequestContext) {
         this.apiRequestContext = apiRequestContext;
+        this.authUtility = new AuthUtility(apiRequestContext);
     }
 
     public VaultFunctions(APIRequestContext apiRequestContext, AuthFunctions authFunctions) {
@@ -47,33 +50,34 @@ public class VaultFunctions {
     public APIResponse createService(String testServiceName) {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/create-service", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        APIResponse response = apiRequestContext.post(VAULT_BASE_URL + "/create-service", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
+
+        if(response.ok())
+            createdResources.add(testServiceName);
+
+        return response;
     }
 
     public APIResponse createEnvironment(String testServiceName, String testEnvironmentName) {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
         requestBody.put("environmentName", testEnvironmentName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/create-environment", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/create-environment", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
     public APIResponse getService(String testServiceName) {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/get-service", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/get-service", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
     public APIResponse getEnvironmentsByService(String testServiceName) {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/get-environments-by-service", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/get-environments-by-service", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -81,16 +85,14 @@ public class VaultFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
         requestBody.put("environmentName", testEnvironmentName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/get-environment", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/get-environment", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
     public APIResponse getVariablesByService(String testServiceName) {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/get-variables-by-service", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/get-variables-by-service", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -98,8 +100,7 @@ public class VaultFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
         requestBody.put("environmentName", testEnvironmentName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/get-variables-by-environment", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/get-variables-by-environment", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -108,8 +109,7 @@ public class VaultFunctions {
         requestBody.put("serviceName", testServiceName);
         requestBody.put("environmentName", testEnvironmentName);
         requestBody.put("variableName", testVariableName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/get-variable-by-name", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/get-variable-by-name", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -119,8 +119,7 @@ public class VaultFunctions {
         requestBody.put("environmentName", testEnvironmentName);
         requestBody.put("variable", Map.of("key", key, "value", value));
 
-        return apiRequestContext.post(VAULT_BASE_URL + "/add-variable", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/add-variable", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -130,8 +129,7 @@ public class VaultFunctions {
         requestBody.put("environmentName", testEnvironmentName);
         requestBody.put("variable", Map.of("key", key, "value", value));
 
-        return apiRequestContext.post(VAULT_BASE_URL + "/update-variable", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/update-variable", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -147,8 +145,7 @@ public class VaultFunctions {
         request.put("environmentName", testEnvironmentName);
         request.put("variables", requestList);
 
-        return apiRequestContext.post(VAULT_BASE_URL + "/update-variables", RequestOptions.create().setData(request)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/update-variables", authUtility.authorize(RequestOptions.create().setData(request))
         );
     }
 
@@ -157,8 +154,7 @@ public class VaultFunctions {
             Path filePath = Paths.get(getClass().getClassLoader().getResource("vaultserviceTestFiles/" + uploadFileName).toURI());
             FormData formData = FormData.create().set("file", filePath).set("serviceName", testServiceName).set("environmentName", testEnvironmentName);
 
-            return apiRequestContext.post(VAULT_BASE_URL + "/add-env-file", RequestOptions.create().setMultipart(formData)
-                    .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+            return apiRequestContext.post(VAULT_BASE_URL + "/add-env-file", authUtility.authorize(RequestOptions.create().setMultipart(formData))
             );
         } catch (URISyntaxException ex) {
             throw new RuntimeException("Failed to load test file from resources", ex);
@@ -170,10 +166,15 @@ public class VaultFunctions {
             Path filePath = Paths.get(getClass().getClassLoader().getResource("vaultserviceTestFiles/" + uploadFileName).toURI());
             FormData formData = FormData.create().set("file", filePath).set("serviceName", testServiceName).set("environmentName", testEnvironmentName);
 
-            return apiRequestContext.post(VAULT_BASE_URL + "/bootstrap/add-env", RequestOptions.create()
+            APIResponse response = apiRequestContext.post(VAULT_BASE_URL + "/bootstrap/add-env", RequestOptions.create()
                     .setMultipart(formData)
-                    .setHeader("X-VAULT-BOOTSTRAP-TOKEN", BOOTSTRAP_TOKEN)
+                    .setHeader("X-VAULT-BOOTSTRAP-TOKEN", EnvUtility.getEnvVar("BOOTSTRAP_TOKEN"))
             );
+
+            if(response.ok())
+                createdResources.add(testServiceName);
+
+            return response;
         } catch (URISyntaxException ex) {
             throw new RuntimeException("Failed to load test file from resources", ex);
         }
@@ -194,8 +195,7 @@ public class VaultFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
         requestBody.put("environmentName", testEnvironmentName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/download-env-file", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/download-env-file", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -204,8 +204,7 @@ public class VaultFunctions {
         requestBody.put("serviceName", testServiceName);
         requestBody.put("environmentName", testEnvironmentName);
         requestBody.put("variableName", testVariableName);
-        return apiRequestContext.delete(VAULT_BASE_URL + "/delete-variable", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.delete(VAULT_BASE_URL + "/delete-variable", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -213,25 +212,33 @@ public class VaultFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
         requestBody.put("environmentName", testEnvironmentName);
-        return apiRequestContext.delete(VAULT_BASE_URL + "/delete-environment", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.delete(VAULT_BASE_URL + "/delete-environment", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
     public APIResponse deleteService(String testServiceName) {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
-        return apiRequestContext.delete(VAULT_BASE_URL + "/delete-service", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        APIResponse response = apiRequestContext.delete(VAULT_BASE_URL + "/delete-service", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
+
+        if(response.ok())
+            createdResources.remove(testServiceName);
+
+        return response;
     }
 
     public APIResponse deleteService(String testServiceName, String accessToken) {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
-        return apiRequestContext.delete(VAULT_BASE_URL + "/delete-service", RequestOptions.create().setData(requestBody)
+        APIResponse response = apiRequestContext.delete(VAULT_BASE_URL + "/delete-service", RequestOptions.create().setData(requestBody)
                 .setHeader("Authorization", "Bearer " + accessToken)
         );
+
+        if(response.ok())
+            createdResources.remove(testServiceName);
+
+        return response;
     }
 
     public APIResponse getAllServices() {
@@ -253,15 +260,14 @@ public class VaultFunctions {
         requestBody.put("serviceName", testServiceName);
         return apiRequestContext.post(VAULT_BASE_URL + "/bootstrap/bootstrap-user", RequestOptions.create().setData(requestBody)
                 .setHeader("Authorization", "Bearer " + accessToken)
-                .setHeader("X-VAULT-BOOTSTRAP-TOKEN", BOOTSTRAP_TOKEN)
+                .setHeader("X-VAULT-BOOTSTRAP-TOKEN", EnvUtility.getEnvVar("BOOTSTRAP_TOKEN"))
         );
     }
 
     public APIResponse getUsersByService(String testServiceName) {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/get-users-by-service", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/get-users-by-service", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -280,16 +286,14 @@ public class VaultFunctions {
     }
 
     public APIResponse getAllRoles() {
-        return apiRequestContext.get(VAULT_BASE_URL + "/get-all-roles", RequestOptions.create()
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.get(VAULT_BASE_URL + "/get-all-roles", authUtility.authorize(RequestOptions.create())
         );
     }
 
     public APIResponse getCurrentUserRole(String testServiceName) {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("serviceName", testServiceName);
-        return apiRequestContext.post(VAULT_BASE_URL + "/get-current-user-role", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/get-current-user-role", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -299,8 +303,7 @@ public class VaultFunctions {
         requestBody.put("username", testUsername);
         requestBody.put("role", newRole);
 
-        return apiRequestContext.post(VAULT_BASE_URL + "/update-user-role", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/update-user-role", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -324,8 +327,7 @@ public class VaultFunctions {
         requestBody.put("serviceName", testServiceName);
         requestBody.put("username", testUsername);
 
-        return apiRequestContext.post(VAULT_BASE_URL + "/delete-user-from-service", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/delete-user-from-service", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
 
@@ -333,8 +335,17 @@ public class VaultFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("username", testUsername);
 
-        return apiRequestContext.post(VAULT_BASE_URL + "/delete-user-from-all-services", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount())
+        return apiRequestContext.post(VAULT_BASE_URL + "/delete-user-from-all-services", authUtility.authorize(RequestOptions.create().setData(requestBody))
         );
     }
+    public void cleanupCreatedResources() {
+        java.util.List<org.junit.jupiter.api.function.Executable> cleanup = new java.util.ArrayList<>();
+
+        for(String name : java.util.List.copyOf(createdResources))
+            cleanup.add(() -> org.junit.jupiter.api.Assertions.assertTrue(deleteService(name).ok(),
+                    "Cleanup failed for test vault resource: " + name));
+
+        org.junit.jupiter.api.Assertions.assertAll("Test vault resource cleanup", cleanup);
+    }
+
 }

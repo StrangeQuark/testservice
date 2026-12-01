@@ -27,18 +27,27 @@ public class EmailTests {
     private static Playwright playwright;
     private static APIRequestContext apiRequestContext;
     private static EmailFunctions emailFunctions;
+    private static AuthFunctions authFunctions;
 
     @BeforeAll
     public static void beforeAll() {
         playwright = Playwright.create();
         apiRequestContext = playwright.request().newContext();
         emailFunctions = new EmailFunctions(apiRequestContext);
+        authFunctions = new AuthFunctions(apiRequestContext);
     }
 
     @AfterAll
     public static void afterAll() {
         apiRequestContext.dispose();
         playwright.close();
+    }
+
+    @AfterEach
+    public void afterEach() {
+        org.junit.jupiter.api.Assertions.assertAll("Email test cleanup",
+                () -> emailFunctions.cleanupCreatedResources(),
+                () -> authFunctions.cleanupCreatedResources());
     }
 
     @Test
@@ -77,7 +86,6 @@ public class EmailTests {
 
     @Test
     public void superUserCanSendEmailTest() {
-        AuthFunctions authFunctions = new AuthFunctions(apiRequestContext);
         String accessToken = authFunctions.authenticateInitialSuperUser();
 
         APIResponse response = emailFunctions.sendEmail("recipient@email.com", "sender@email.com",
@@ -96,7 +104,6 @@ public class EmailTests {
 
     @Test
     public void normalUserCannotSendEmailTest() {
-        AuthFunctions authFunctions = new AuthFunctions(apiRequestContext);
         String username = "test_" + UUID.randomUUID();
         String email = username + "@email.com";
         String password = UUID.randomUUID().toString();
