@@ -24,7 +24,9 @@ public class IntegrationConfigurationTests {
                 "VAULT", "VAULT_BASE_URL",
                 "TELEMETRY", "TELEMETRY_BASE_URL",
                 "GATEWAY", "GATEWAY_BASE_URL",
-                "REACT", "REACT_BASE_URL"
+                "REACT", "REACT_BASE_URL",
+                "VPN", "VPN_BASE_URL",
+                "LOGGER", "LOGGER_BASE_URL"
         );
 
         boolean selected = false;
