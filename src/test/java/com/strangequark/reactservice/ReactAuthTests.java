@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named = "AUTHSERVICE_INTEGRATION", matches = "true")
 @EnabledIfEnvironmentVariable(named = "REACTSERVICE_INTEGRATION", matches = "true")
-@EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
 public class ReactAuthTests extends ReactTestsBase {
     @Test
     public void ensureLoginDivLoadingTest() {
@@ -182,6 +181,7 @@ public class ReactAuthTests extends ReactTestsBase {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void ensurePasswordResetDivLoadingTest() {
         reactFunctions.navigateToPasswordReset(page);
 
@@ -192,6 +192,7 @@ public class ReactAuthTests extends ReactTestsBase {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void ensureNewPasswordDivLoadingTest() {
         reactFunctions.navigateToNewPassword(page);
 
@@ -202,6 +203,7 @@ public class ReactAuthTests extends ReactTestsBase {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void userRegisterEmailTest() {
         reactFunctions.registerAndEnable(page, username, email, password);
 
@@ -220,6 +222,7 @@ public class ReactAuthTests extends ReactTestsBase {
     }
 
     @Test
+    @EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
     public void userResetPasswordTest() {
         reactFunctions.registerAndEnable(page, username, email, password);
 

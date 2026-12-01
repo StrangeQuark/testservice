@@ -14,10 +14,9 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named = "REACTSERVICE_INTEGRATION", matches = "true")
 @EnabledIfEnvironmentVariable(named = "VAULTSERVICE_INTEGRATION", matches = "true")
 @EnabledIfEnvironmentVariable(named = "AUTHSERVICE_INTEGRATION", matches = "true")
-@EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
 public class ReactVaultTests extends ReactTestsBase {
     private void registerEnableAndLoginDeveloper() {
-        reactFunctions.registerAndEnable(page, username, email, password);
+        authFunctions.registerEnableAuthenticateAccess(username, email, password);
 
         assertTrue(authFunctions.updateRole("DEVELOPER", username, authFunctions.authenticateInitialSuperUser()).ok());
 
@@ -221,7 +220,7 @@ public class ReactVaultTests extends ReactTestsBase {
         String testEmail = UUID.randomUUID() + "@testEmail.com";
         String testPassword = "testPassword123!";
 
-        reactFunctions.registerAndEnable(page, testUsername, testEmail, testPassword);
+        authFunctions.registerEnableAuthenticateAccess(testUsername, testEmail, testPassword);
         registerEnableAndLoginDeveloper();
         reactFunctions.navigateToVault(page);
 
@@ -251,7 +250,7 @@ public class ReactVaultTests extends ReactTestsBase {
         String testEmail = UUID.randomUUID() + "@testEmail.com";
         String testPassword = "testPassword123!";
 
-        reactFunctions.registerAndEnable(page, testUsername, testEmail, testPassword);
+        authFunctions.registerEnableAuthenticateAccess(testUsername, testEmail, testPassword);
         registerEnableAndLoginDeveloper();
         reactFunctions.navigateToVault(page);
 
@@ -280,7 +279,7 @@ public class ReactVaultTests extends ReactTestsBase {
         String testEmail = UUID.randomUUID() + "@testEmail.com";
         String testPassword = "testPassword123!";
 
-        reactFunctions.registerAndEnable(page, testUsername, testEmail, testPassword);
+        authFunctions.registerEnableAuthenticateAccess(testUsername, testEmail, testPassword);
         registerEnableAndLoginDeveloper();
         reactFunctions.navigateToVault(page);
 

@@ -3,7 +3,7 @@ pipeline {
 
     environment {
         VAULT_URL = credentials('VAULT_URL')
-        CICD_TOKEN = credentials('CICD_TOKEN')
+        CICD_TOKEN = credentials('TEST_CICD_TOKEN')
         VAULTSERVICE_ENABLED = credentials('VAULTSERVICE_ENABLED')
     }
 

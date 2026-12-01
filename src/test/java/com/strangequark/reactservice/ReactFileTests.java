@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.*;
 @EnabledIfEnvironmentVariable(named = "FILESERVICE_INTEGRATION", matches = "true")
 @EnabledIfEnvironmentVariable(named = "REACTSERVICE_INTEGRATION", matches = "true")
 @EnabledIfEnvironmentVariable(named = "AUTHSERVICE_INTEGRATION", matches = "true")
-@EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
 public class ReactFileTests extends ReactTestsBase {
 
     @Test
@@ -118,7 +117,8 @@ public class ReactFileTests extends ReactTestsBase {
         assertTrue(audioPlayer.isVisible(), "Audio player should be visible after clicking Listen button");
 
         Locator audioSource = page.getByTestId("audio-source");
-        page.waitForFunction("() => document.querySelector('[data-testid=\"audio-source\"]').getAttribute('src') != null");
+        com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat(audioSource)
+                .hasAttribute("src", java.util.regex.Pattern.compile("blob:.+"));
         String src = audioSource.getAttribute("src");
         Assertions.assertNotNull(src, "Audio src should not be null");
         Assertions.assertTrue(src.startsWith("blob:"), "Audio src should be a blob URL");
@@ -197,7 +197,7 @@ public class ReactFileTests extends ReactTestsBase {
         String testEmail = UUID.randomUUID() + "@testEmail.com";
         String testPassword = "testPassword123!";
 
-        reactFunctions.registerAndEnable(page, testUsername, testEmail, testPassword);
+        authFunctions.registerEnableAuthenticateAccess(testUsername, testEmail, testPassword);
         reactFunctions.registerEnableAndLogin(page, username, email, password);
 
         reactFunctions.navigateToFiles(page);
@@ -226,7 +226,7 @@ public class ReactFileTests extends ReactTestsBase {
         String testEmail = UUID.randomUUID() + "@testEmail.com";
         String testPassword = "testPassword123!";
 
-        reactFunctions.registerAndEnable(page, testUsername, testEmail, testPassword);
+        authFunctions.registerEnableAuthenticateAccess(testUsername, testEmail, testPassword);
         reactFunctions.registerEnableAndLogin(page, username, email, password);
 
         reactFunctions.navigateToFiles(page);
@@ -254,7 +254,7 @@ public class ReactFileTests extends ReactTestsBase {
         String testEmail = UUID.randomUUID() + "@testEmail.com";
         String testPassword = "testPassword123!";
 
-        reactFunctions.registerAndEnable(page, testUsername, testEmail, testPassword);
+        authFunctions.registerEnableAuthenticateAccess(testUsername, testEmail, testPassword);
         reactFunctions.registerEnableAndLogin(page, username, email, password);
 
         reactFunctions.navigateToFiles(page);

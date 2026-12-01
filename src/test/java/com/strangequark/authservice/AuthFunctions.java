@@ -12,15 +12,21 @@ import com.strangequark.utility.EnvUtility;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.ArrayList;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class AuthFunctions {
-    public static final String AUTH_BASE_URL = EnvUtility.getEnvVar("AUTH_BASE_URL");
+    public static final String AUTH_BASE_URL = EnvUtility.isIntegrationEnabled("AUTH") ? EnvUtility.getEnvVar("AUTH_BASE_URL") : "";
 
     private final APIRequestContext apiRequestContext;
     private final AuthUtility authUtility;
+    private final Set<String> createdUserIds = new LinkedHashSet<>();
+    private final Map<String, String> createdUserPasswords = new HashMap<>();
+    private final Set<String> createdInvitationIds = new LinkedHashSet<>();
 
     public AuthFunctions(APIRequestContext apiRequestContext) {
         this.apiRequestContext = apiRequestContext;
@@ -49,7 +55,12 @@ public class AuthFunctions {
         if(inviteToken != null)
             requestBody.put("inviteToken", inviteToken);
 
-        return apiRequestContext.post(AUTH_BASE_URL + "/register", RequestOptions.create().setData(requestBody));
+        APIResponse response = apiRequestContext.post(AUTH_BASE_URL + "/register", RequestOptions.create().setData(requestBody));
+
+        if(response.ok())
+            trackCreatedUser(username, password);
+
+        return response;
     }
 
     public APIResponse getInviteOnly() {
@@ -60,8 +71,13 @@ public class AuthFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("email", email);
 
-        return apiRequestContext.post(AUTH_BASE_URL + "/invitation/create", RequestOptions.create().setData(requestBody)
+        APIResponse response = apiRequestContext.post(AUTH_BASE_URL + "/invitation/create", RequestOptions.create().setData(requestBody)
                 .setHeader("Authorization", "Bearer " + accessToken));
+
+        if(response.ok())
+            createdInvitationIds.add(JsonParser.parseString(response.text()).getAsJsonObject().get("id").getAsString());
+
+        return response;
     }
 
     public APIResponse getAllInvitations(String accessToken) {
@@ -91,7 +107,15 @@ public class AuthFunctions {
     }
 
     public APIResponse enableUser(String email) {
-        return enableUser(email, "email");
+        if(EnvUtility.isIntegrationEnabled("EMAIL"))
+            return enableUser(email, "email");
+
+        String superToken = authenticateInitialSuperUser();
+        APIResponse response = getAdminUser(email, superToken);
+        assertTrue(response.ok(), "Unable to inspect user enablement: " + response.status());
+
+        return JsonParser.parseString(response.text()).getAsJsonObject().get("enabled").getAsBoolean()
+                ? response : enableUserWithAccessToken(email, superToken);
     }
 
     public APIResponse enableUser(String email, String clientId) {
@@ -169,8 +193,17 @@ public class AuthFunctions {
         requestBody.put("username", username);
         requestBody.put("password", password);
 
-        enableUser(email);
-        authenticate(username, password);
+        String superToken = authenticateInitialSuperUser();
+        APIResponse details = getAdminUser(username, superToken);
+        assertTrue(details.ok(), "Unable to inspect user before deletion: " + details.status());
+
+        if(!JsonParser.parseString(details.text()).getAsJsonObject().get("enabled").getAsBoolean()) {
+            APIResponse enabled = enableUserWithAccessToken(email, superToken);
+            assertTrue(enabled.ok(), "User enablement for deletion failed: " + enabled.status());
+        }
+
+        APIResponse authenticated = authenticate(username, password);
+        assertTrue(authenticated.ok(), "User authentication for deletion failed: " + authenticated.status());
         String accessToken = extractJwt(serveAccessToken());
 
         return apiRequestContext.post(AUTH_BASE_URL + "/user/delete-user", RequestOptions.create().setData(requestBody)
@@ -182,8 +215,19 @@ public class AuthFunctions {
         requestBody.put("password", password);
         requestBody.put("newPassword", newPassword);
 
-        return apiRequestContext.post(AUTH_BASE_URL + "/user/update-password", RequestOptions.create().setData(requestBody)
+        APIResponse response = apiRequestContext.post(AUTH_BASE_URL + "/user/update-password", RequestOptions.create().setData(requestBody)
                 .setHeader("Authorization", "Bearer " + accessToken));
+
+        if(response.ok()) {
+            String payload = new String(java.util.Base64.getUrlDecoder().decode(accessToken.split("\\.")[1]),
+                    java.nio.charset.StandardCharsets.UTF_8);
+            String id = JsonParser.parseString(payload).getAsJsonObject().get("principalId").getAsString();
+
+            if(createdUserIds.contains(id))
+                createdUserPasswords.put(id, newPassword);
+        }
+
+        return response;
     }
 
     public APIResponse updateEmail(String newEmail, String password, String accessToken) {
@@ -225,6 +269,7 @@ public class AuthFunctions {
         APIResponse response = authenticate(authUtility.getInitialSuperUsername(),
                 authUtility.getInitialSuperPassword());
 
+        assertTrue(response.ok(), "Initial SUPER authentication failed: " + response.status());
         response = serveAccessToken();
 
         return extractJwt(response);
@@ -296,8 +341,10 @@ public class AuthFunctions {
         APIResponse response = register(username, email, password);
         assertTrue(response.ok(), "Registration failed: " + response.status() + " - " + response.text());
 
-        response = enableUser(email);
-        assertTrue(response.ok(), "Enablement failed: " + response.status() + " - " + response.text());
+        if(EnvUtility.isIntegrationEnabled("EMAIL")) {
+            response = enableUserWithAccessToken(email, authenticateInitialSuperUser());
+            assertTrue(response.ok(), "Enablement failed: " + response.status());
+        }
 
         response = authenticate(username, password);
         assertTrue(response.ok(), "Authentication failed: " + response.status() + " - " + response.text());
@@ -311,9 +358,74 @@ public class AuthFunctions {
     public String extractJwt(APIResponse response) {
         if(response.ok()) {
             JsonObject jsonObject = JsonParser.parseString(response.text()).getAsJsonObject();
+            if(!jsonObject.has("jwtToken") || jsonObject.get("jwtToken").isJsonNull()
+                    || jsonObject.get("jwtToken").getAsString().isBlank())
+                throw new IllegalStateException("Authentication response did not contain a JWT");
+
             return jsonObject.get("jwtToken").getAsString();
         } else {
             throw new RuntimeException("Unable to extract JWT from failed response: " + response.status());
         }
     }
+    public void trackCreatedUser(String username, String password) {
+        APIResponse response = getUserId(username, authUtility.authenticateServiceAccount());
+        assertTrue(response.ok(), "Unable to track created user: " + response.status());
+        String id = JsonParser.parseString(response.text()).getAsString();
+        createdUserIds.add(id);
+        createdUserPasswords.put(id, password);
+    }
+
+    public void cleanupCreatedResources() {
+        cleanupCreatedResources(null, null);
+    }
+
+    public void cleanupCreatedResources(String updatedUsername, String updatedPassword) {
+        if(createdUserIds.isEmpty() && createdInvitationIds.isEmpty())
+            return;
+
+        String superToken = authenticateInitialSuperUser();
+        List<org.junit.jupiter.api.function.Executable> cleanup = new ArrayList<>();
+
+        List<String> usersToDelete = new ArrayList<>(createdUserIds);
+        java.util.Collections.reverse(usersToDelete);
+
+        for(String id : usersToDelete) {
+            cleanup.add(() -> {
+                APIResponse response = getUserDetailsByIds(List.of(id), superToken);
+                assertTrue(response.ok(), "Unable to inspect test user during cleanup: " + response.status());
+                var users = JsonParser.parseString(response.text()).getAsJsonArray();
+
+                if(!users.isEmpty()) {
+                    String username = users.get(0).getAsJsonObject().get("username").getAsString();
+                    assertTrue(!username.equals(authUtility.getInitialSuperUsername()),
+                            "Refusing to clean up the initial SUPER user");
+                    String email = users.get(0).getAsJsonObject().get("email").getAsString();
+                    String password = username.equals(updatedUsername) ? updatedPassword : createdUserPasswords.get(id);
+                    response = deleteUser(username, email, password);
+                    assertTrue(response.ok(), "Test user cleanup failed for " + id + ": " + response.status());
+                }
+
+                createdUserIds.remove(id);
+                createdUserPasswords.remove(id);
+            });
+        }
+
+        cleanup.add(() -> {
+            APIResponse response = getAllInvitations(superToken);
+            assertTrue(response.ok(), "Unable to inspect test invitations during cleanup: " + response.status());
+            var invitations = JsonParser.parseString(response.text()).getAsJsonArray();
+
+            for(var invitation : invitations) {
+                String id = invitation.getAsJsonObject().get("id").getAsString();
+
+                if(createdInvitationIds.contains(id))
+                    assertTrue(deleteInvitation(id, superToken).ok(), "Test invitation cleanup failed");
+            }
+
+            createdInvitationIds.clear();
+        });
+
+        org.junit.jupiter.api.Assertions.assertAll("Test user/invitation cleanup", cleanup);
+    }
+
 }

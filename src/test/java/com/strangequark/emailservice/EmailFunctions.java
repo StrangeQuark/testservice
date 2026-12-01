@@ -11,10 +11,13 @@ import com.strangequark.utility.EnvUtility;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.LinkedHashSet;
 
 public class EmailFunctions {
     APIRequestContext apiRequestContext;
     AuthUtility authUtility;
+    private final Set<String> createdTemplates = new LinkedHashSet<>();
 
     public static final String EMAIL_BASE_URL = EnvUtility.getEnvVar("EMAIL_BASE_URL");
 
@@ -28,7 +31,7 @@ public class EmailFunctions {
     }
 
     public APIResponse sendEmail(String recipient, String sender, String body, String subject) {
-        return sendEmail(recipient, sender, body, subject, authUtility.authenticateServiceAccount("auth"));
+        return sendEmail(recipient, sender, body, subject, (EnvUtility.isIntegrationEnabled("AUTH") ? authUtility.authenticateServiceAccount("auth") : null));
     }
 
     public APIResponse sendEmail(String recipient, String sender, String body, String subject, String accessToken) {
@@ -38,8 +41,7 @@ public class EmailFunctions {
         requestBody.put("body", body);
         requestBody.put("subject", subject);
 
-        return apiRequestContext.post(EMAIL_BASE_URL + "/send-email", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + accessToken)
+        return apiRequestContext.post(EMAIL_BASE_URL + "/send-email", authUtility.authorize(RequestOptions.create().setData(requestBody), accessToken)
         );
     }
 
@@ -57,14 +59,12 @@ public class EmailFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("templateName", templateName);
 
-        return apiRequestContext.post(EMAIL_BASE_URL + "/get-template-email", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + getInitialSuperAccessToken())
+        return apiRequestContext.post(EMAIL_BASE_URL + "/get-template-email", authUtility.authorize(RequestOptions.create().setData(requestBody), getInitialSuperAccessToken())
         );
     }
 
     public APIResponse getAllTemplateEmails() {
-        return apiRequestContext.get(EMAIL_BASE_URL + "/get-all-template-emails", RequestOptions.create()
-                .setHeader("Authorization", "Bearer " + getInitialSuperAccessToken())
+        return apiRequestContext.get(EMAIL_BASE_URL + "/get-all-template-emails", authUtility.authorize(RequestOptions.create(), getInitialSuperAccessToken())
         );
     }
 
@@ -77,8 +77,7 @@ public class EmailFunctions {
         requestBody.put("templateName", templateName);
         requestBody.put("templateVariables", templateVariables);
 
-        return apiRequestContext.post(EMAIL_BASE_URL + "/send-template-email", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount("auth"))
+        return apiRequestContext.post(EMAIL_BASE_URL + "/send-template-email", authUtility.authorize(RequestOptions.create().setData(requestBody), (EnvUtility.isIntegrationEnabled("AUTH") ? authUtility.authenticateServiceAccount("auth") : null))
         );
     }
 
@@ -89,9 +88,13 @@ public class EmailFunctions {
         requestBody.put("templateName", templateName);
         requestBody.put("tokenPurpose", tokenPurpose);
 
-        return apiRequestContext.post(EMAIL_BASE_URL + "/create-template-email", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + getInitialSuperAccessToken())
+        APIResponse response = apiRequestContext.post(EMAIL_BASE_URL + "/create-template-email", authUtility.authorize(RequestOptions.create().setData(requestBody), getInitialSuperAccessToken())
         );
+
+        if(response.ok())
+            createdTemplates.add(templateName);
+
+        return response;
     }
 
     public APIResponse updateTemplateEmail(String body, String subject, String templateName) {
@@ -100,8 +103,7 @@ public class EmailFunctions {
         requestBody.put("subject", subject);
         requestBody.put("templateName", templateName);
 
-        return apiRequestContext.put(EMAIL_BASE_URL + "/update-template-email", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + getInitialSuperAccessToken())
+        return apiRequestContext.put(EMAIL_BASE_URL + "/update-template-email", authUtility.authorize(RequestOptions.create().setData(requestBody), getInitialSuperAccessToken())
         );
     }
 
@@ -109,9 +111,13 @@ public class EmailFunctions {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("templateName", templateName);
 
-        return apiRequestContext.delete(EMAIL_BASE_URL + "/delete-template-email", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + getInitialSuperAccessToken())
+        APIResponse response = apiRequestContext.delete(EMAIL_BASE_URL + "/delete-template-email", authUtility.authorize(RequestOptions.create().setData(requestBody), getInitialSuperAccessToken())
         );
+
+        if(response.ok())
+            createdTemplates.remove(templateName);
+
+        return response;
     }
 
     public APIResponse sendEmailWithToken(String recipient, String sender, String body, String subject) {
@@ -122,13 +128,22 @@ public class EmailFunctions {
         requestBody.put("subject", subject);
         requestBody.put("includeToken", true);
 
-        return apiRequestContext.post(EMAIL_BASE_URL + "/send-email", RequestOptions.create().setData(requestBody)
-                .setHeader("Authorization", "Bearer " + authUtility.authenticateServiceAccount("auth"))
+        return apiRequestContext.post(EMAIL_BASE_URL + "/send-email", authUtility.authorize(RequestOptions.create().setData(requestBody), (EnvUtility.isIntegrationEnabled("AUTH") ? authUtility.authenticateServiceAccount("auth") : null))
         );
     }
 
     private String getInitialSuperAccessToken() {
-        return new AuthFunctions(apiRequestContext).authenticateInitialSuperUser();
+        return EnvUtility.isIntegrationEnabled("AUTH") ? new AuthFunctions(apiRequestContext).authenticateInitialSuperUser() : null;
+    }
+
+    public void cleanupCreatedResources() {
+        java.util.List<org.junit.jupiter.api.function.Executable> cleanup = new java.util.ArrayList<>();
+
+        for(String name : java.util.List.copyOf(createdTemplates))
+            cleanup.add(() -> org.junit.jupiter.api.Assertions.assertTrue(deleteTemplateEmail(name).ok(),
+                    "Cleanup failed for test email template: " + name));
+
+        org.junit.jupiter.api.Assertions.assertAll("Test email template cleanup", cleanup);
     }
 
 }

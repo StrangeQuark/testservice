@@ -8,6 +8,7 @@ import com.microsoft.playwright.Playwright;
 import com.strangequark.authservice.AuthFunctions;
 import com.strangequark.utility.ExtentTestWatcher;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -23,23 +24,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @ExtendWith(ExtentTestWatcher.class)
 @EnabledIfEnvironmentVariable(named = "TELEMETRYSERVICE_INTEGRATION", matches = "true")
 @EnabledIfEnvironmentVariable(named = "AUTHSERVICE_INTEGRATION", matches = "true")
-@EnabledIfEnvironmentVariable(named = "EMAILSERVICE_INTEGRATION", matches = "true")
 public class TelemetryTests {
     private static Playwright playwright;
     private static APIRequestContext apiRequestContext;
     private static TelemetryFunctions telemetryFunctions;
+    private static AuthFunctions authFunctions;
 
     @BeforeAll
     public static void beforeAll() {
         playwright = Playwright.create();
         apiRequestContext = playwright.request().newContext();
         telemetryFunctions = new TelemetryFunctions(apiRequestContext);
+        authFunctions = new AuthFunctions(apiRequestContext);
     }
 
     @AfterAll
     public static void afterAll() {
         apiRequestContext.dispose();
         playwright.close();
+    }
+
+    @AfterEach
+    public void afterEach() {
+        authFunctions.cleanupCreatedResources();
     }
 
     @Test
@@ -69,7 +76,6 @@ public class TelemetryTests {
 
     @Test
     public void serviceAccountCannotGetEventsTest() {
-        AuthFunctions authFunctions = new AuthFunctions(apiRequestContext);
         String accessToken = authFunctions.extractJwt(authFunctions.serviceAccountAuthenticate("test"));
 
         APIResponse response = telemetryFunctions.getEvents(accessToken);
@@ -79,7 +85,6 @@ public class TelemetryTests {
 
     @Test
     public void superUserCanGetEventsTest() {
-        AuthFunctions authFunctions = new AuthFunctions(apiRequestContext);
         String accessToken = authFunctions.authenticateInitialSuperUser();
 
         APIResponse response = telemetryFunctions.getEvents(accessToken);
@@ -90,7 +95,6 @@ public class TelemetryTests {
 
     @Test
     public void serviceAccountCannotSpoofTelemetryEventTest() {
-        AuthFunctions authFunctions = new AuthFunctions(apiRequestContext);
         String serviceAccountToken = authFunctions.extractJwt(authFunctions.serviceAccountAuthenticate("test"));
         String eventType = "test-" + UUID.randomUUID();
         String suppliedId = UUID.randomUUID().toString();
@@ -120,7 +124,6 @@ public class TelemetryTests {
 
     @Test
     public void normalUserCannotGetEventsTest() {
-        AuthFunctions authFunctions = new AuthFunctions(apiRequestContext);
         String username = "test_" + UUID.randomUUID();
         String email = username + "@email.com";
         String password = UUID.randomUUID().toString();

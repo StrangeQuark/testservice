@@ -41,7 +41,7 @@
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <excludedGroups>rate-limit</excludedGroups>
+    <excludedGroups>rate-limit,destructive</excludedGroups>
   </properties>
 
   <dependencies>
