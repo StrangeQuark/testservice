@@ -98,6 +98,21 @@ public class FileFunctions {
         }
     }
 
+    public APIResponse folderOperation(String collectionName, String folderPath, String operation) {
+        RequestOptions options = authUtility.authorize(RequestOptions.create().setData(
+                Map.of("collectionName", collectionName, "folderPath", folderPath)));
+        return operation.equals("delete-folder")
+                ? apiRequestContext.delete(FILE_BASE_URL + "/" + operation, options)
+                : apiRequestContext.post(FILE_BASE_URL + "/" + operation, options);
+    }
+
+    public APIResponse uploadNested(String collectionName, String relativePath) throws Exception {
+        Path file = Paths.get(getClass().getClassLoader().getResource("fileserviceTestFiles/testUploadFile.txt").toURI());
+        return apiRequestContext.post(FILE_BASE_URL + "/upload", authUtility.authorize(RequestOptions.create()
+                .setMultipart(FormData.create().set("file", file).set("collectionName", collectionName)
+                        .set("relativePath", relativePath))));
+    }
+
     public APIResponse delete(String testCollectionName) {
         Map<String, String> requestBody = new HashMap<>();
         requestBody.put("collectionName", testCollectionName);

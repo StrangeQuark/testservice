@@ -274,7 +274,9 @@ public class ReactFunctions {
     }
 
     public void clickAndSelectUploadFile(Page page, Path filePath) {
-        page.locator("input[type='file']").setInputFiles(filePath);
+        page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("Upload").setExact(true)).click();
+        page.locator("input[type='file']:not([webkitdirectory])").setInputFiles(filePath);
     }
 
     public Download clickFileDownloadButton(Page page) {
