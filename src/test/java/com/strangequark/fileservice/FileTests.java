@@ -71,6 +71,26 @@ public class FileTests {
     }
 
     @Test
+    public void nestedFolderLifecycleTest() throws Exception {
+        assertEquals(200, fileFunctions.folderOperation(testCollectionName, "Photos/Empty", "create-folder").status());
+        assertEquals(200, fileFunctions.uploadNested(testCollectionName, "Photos/Holidays/readme.txt").status());
+        assertEquals(200, fileFunctions.uploadNested(testCollectionName, "Other/readme.txt").status());
+        assertEquals(409, fileFunctions.uploadNested(testCollectionName, "Photos/Holidays/readme.txt").status());
+        assertEquals(400, fileFunctions.uploadNested(testCollectionName, "../bad.txt").status());
+        JsonObject listing = JsonParser.parseString(fileFunctions.folderOperation(
+                testCollectionName, "Photos", "get-folder").text()).getAsJsonObject();
+        assertEquals(2, listing.getAsJsonArray("folders").size());
+        APIResponse downloaded = fileFunctions.downloadFile(testCollectionName, "Photos/Holidays/readme.txt");
+        assertEquals(200, downloaded.status());
+        byte[] expected = Files.readAllBytes(Paths.get(getClass().getClassLoader()
+                .getResource("fileserviceTestFiles/testUploadFile.txt").toURI()));
+        org.junit.jupiter.api.Assertions.assertArrayEquals(expected, downloaded.body());
+        assertEquals(200, fileFunctions.folderOperation(testCollectionName, "Photos", "delete-folder").status());
+        assertEquals(404, fileFunctions.downloadFile(testCollectionName, "Photos/Holidays/readme.txt").status());
+        assertEquals(200, fileFunctions.downloadFile(testCollectionName, "Other/readme.txt").status());
+    }
+
+    @Test
     public void healthcheckTest() {
         APIResponse response = fileFunctions.healthcheck();
         assertTrue(response.ok(), "File service healthcheck failed: " + response.status() + " - " + response.text());

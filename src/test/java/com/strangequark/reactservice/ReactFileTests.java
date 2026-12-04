@@ -59,6 +59,41 @@ public class ReactFileTests extends ReactTestsBase {
     }
 
     @Test
+    public void folderNavigationAndNestedUploadTest() {
+        reactFunctions.registerEnableAndLogin(page, username, email, password);
+        reactFunctions.navigateToFiles(page);
+        reactFunctions.fillAndSubmitCreateCollectionForm(page, collectionName);
+        reactFunctions.clickCollectionIcon(page, collectionName);
+        page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName("Create folder").setExact(true)).click();
+        page.getByLabel("Folder name", new Page.GetByLabelOptions().setExact(true)).fill("Photos");
+        page.locator(".popup-content .submit-button").click();
+        page.getByText("📁 Photos", new Page.GetByTextOptions().setExact(true)).click();
+        reactFunctions.clickAndSelectUploadFile(page, textFilePath);
+        page.getByText(textFileName, new Page.GetByTextOptions().setExact(true)).waitFor(WAIT_FOR_VISIBLE);
+        Download download = reactFunctions.clickFileDownloadButton(page);
+        assertEquals(textFileName, download.suggestedFilename());
+        page.getByText("← Back", new Page.GetByTextOptions().setExact(true)).click();
+        page.getByText("📁 Photos", new Page.GetByTextOptions().setExact(true)).waitFor(WAIT_FOR_VISIBLE);
+        assertTrue(page.getByText("📁 Photos", new Page.GetByTextOptions().setExact(true)).isVisible());
+        Download folderDownload = page.waitForDownload(() -> page.locator(".file-item")
+                .filter(new Locator.FilterOptions().setHasText("📁 Photos")).locator(".download-btn").click());
+        assertEquals("Photos.zip", folderDownload.suggestedFilename());
+        try(var zip = new java.util.zip.ZipInputStream(java.nio.file.Files.newInputStream(folderDownload.path()))) {
+            java.util.zip.ZipEntry entry;
+            java.util.Set<String> names = new java.util.HashSet<>();
+            while((entry = zip.getNextEntry()) != null) {
+                names.add(entry.getName());
+                if(!entry.isDirectory())
+                    assertArrayEquals(java.nio.file.Files.readAllBytes(textFilePath), zip.readAllBytes());
+            }
+            assertEquals(java.util.Set.of("Photos/", "Photos/" + textFileName), names);
+        } catch(java.io.IOException ex) {
+            throw new RuntimeException("Unable to validate downloaded folder", ex);
+        }
+    }
+
+    @Test
     public void userDownloadFileTest() {
         reactFunctions.registerEnableAndLogin(page, username, email, password);
         reactFunctions.navigateToFiles(page);
