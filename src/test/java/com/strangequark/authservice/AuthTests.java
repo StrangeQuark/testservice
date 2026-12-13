@@ -503,7 +503,11 @@ public class AuthTests {
 
         APIResponse missingUserResponse = authFunctions.sendPasswordResetEmail("missing_" + UUID.randomUUID() + "@email.com", accessToken);
         assertEquals(response.status(), missingUserResponse.status());
-        assertEquals(response.text(), missingUserResponse.text());
+        JsonObject existingUserBody = JsonParser.parseString(response.text()).getAsJsonObject();
+        JsonObject missingUserBody = JsonParser.parseString(missingUserResponse.text()).getAsJsonObject();
+        existingUserBody.remove("timestamp");
+        missingUserBody.remove("timestamp");
+        assertEquals(existingUserBody, missingUserBody);
     }
 
     @Test

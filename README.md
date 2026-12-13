@@ -218,3 +218,27 @@ Verify the runner's restoration behavior without touching Docker or Kubernetes:
 ```sh
 python3 -m unittest discover -s scripts -p 'test_resilience_runner.py'
 ```
+
+## Responsive React layouts
+
+`ReactResponsiveTests` runs with the default suite and is tagged `responsive`.
+It checks 320px and 390px phones, a 640px intermediate width, a 768px tablet,
+844px landscape, and 1440px desktop in both themes using WebKit. It covers navigation,
+authentication, Files, membership dialogs, Settings, Vault, administration, VPN
+configuration, and media viewers. Checks include horizontal overflow, overlapping
+navigation, dialog bounds, and controls clipped by scrolling containers.
+
+These layout tests intercept browser API requests with sample data, including long
+names and a large image; they never create real users, files, secrets, or VPN devices.
+The other E2E tests continue to exercise the real APIs. Existing integration flags
+skip layouts for absent services. Start React with matching integration settings.
+
+Run only the layout tests against the running UI:
+
+```sh
+docker compose build test-service
+docker compose run --rm test-service -Dtest=ReactResponsiveTests
+```
+
+A short 360px by 400px viewport additionally checks form scrolling. Physical phone
+keyboards, safe areas, and native pickers still need manual testing on real devices.
